@@ -50,16 +50,34 @@ def text_to_speech_with_elevenlabs(input_text, output_filepath):
 #Step2: Use Model for Text output to Voice
 
 import uuid
-from gtts import gTTS
+import time
+import os
+from gtts import gTTS, gTTSError
 
-def text_to_speech_with_gtts(input_text, output_filepath=None):
+def text_to_speech_with_gtts(input_text, output_filepath=None, retries=3, delay=2):
     language = "en"
     if output_filepath is None:
-        # generate a unique filename each time
         output_filepath = f"final_{uuid.uuid4().hex}.mp3"
-    tts = gTTS(text=input_text, lang=language, slow=False)
-    tts.save(output_filepath)
-    return output_filepath  # return path so Gradio can serve it
+
+    for attempt in range(retries):
+        try:
+            tts = gTTS(text=input_text, lang=language, slow=False)
+            tts.save(output_filepath)
+
+            # ✅ make sure file exists and isn’t empty
+            if os.path.exists(output_filepath) and os.path.getsize(output_filepath) > 0:
+                return output_filepath
+            else:
+                print(f"[gTTS Warning] Empty file on attempt {attempt+1}")
+                time.sleep(delay)
+
+        except gTTSError as e:
+            print(f"[gTTS Error] {e} — retry {attempt+1}/{retries}")
+            time.sleep(delay)
+
+    raise Exception("gTTS failed after multiple retries or produced empty files")
+
+# return path so Gradio can serve it
 
 # Example usage
 #input_text = "Hi this is Ai with Hassan, autoplay testing without ffmpeg!"
